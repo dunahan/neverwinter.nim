@@ -68,6 +68,9 @@ When running --with-module:
 
   --write-origins             Write out .origins file, which can be used to reconstruct
                               the hak structure from a NWSync manifest.
+                              
+  --include-nss               Include .nss NWScript source files in the manifest.
+  --include-ndb               Include .ndb NWScript debug files in the manifest.
   $OPT
 """
 
@@ -94,6 +97,9 @@ let filesToIndex = ARGS["<spec>"].mapIt($it)
 if filesToIndex.len == 0:
   abort "You didn't give me anything to index."
 
+let IncludeNss = ARGS["--include-nss"]
+let IncludeNdb = ARGS["--include-ndb"]
+
 echo reindex(
   ARGS["--dry-run"],
   root,
@@ -109,4 +115,7 @@ echo reindex(
   ],
   (fileSize: parseInt($ARGS["--limit-file-size"]).uint64 * 1024 * 1024),
   ARGS["--write-origins"],
-  @(ARGS["--path"]))
+  @(ARGS["--path"]),
+  includeNss = IncludeNss,
+  includeNdb = IncludeNdb
+)

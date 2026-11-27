@@ -55,8 +55,8 @@ let GlobalResTypeServerList = [
   0.ResType # Also ignore RESTYPE_INVALID
 ]
 
-proc allowedToExpose(it: ResRef): bool =
-  not GobalResTypeSkipList.contains(it.resType)
+proc allowedToExpose(it: ResRef, skipTypes: HashSet[ResType]): bool =
+  not skipTypes.contains(it.resType)
 
 proc readAndRewrite(res: Res, uuid: string): string =
   var data = res.readAll(useCache=false)
@@ -93,7 +93,10 @@ proc reindex*(
     additionalIntMeta: openArray[(string, int)],
     limits: Limits,
     writeOrigins: bool,
-    lookupPaths: seq[string]): string =
+    lookupPaths: seq[string],
+    includeNss: bool = false,
+    includeNdb: bool = false
+): string =
   ## Reindexes the given module.
 
   if not dirExists(rootDirectory):
@@ -107,13 +110,20 @@ proc reindex*(
   info "Reindexing"
   let resman = newResMan(entries, withModuleContents.enabled, lookupPaths)
 
+  var skipTypes = initHashSet[ResType]()
+  skipTypes.incl(getResType("gic"))
+  if not includeNss:
+    skipTypes.incl(getResType("nss"))
+  if not includeNdb:
+    skipTypes.incl(getResType("ndb"))
+
   info "Preparing data set to expose"
   let entriesToExpose = toSeq(resman.contents.items).filter do (it: ResRef) -> bool:
     if not lookupResExt(it.resType).isSome:
       error "ResRef ", it, " is not resolvable (we don't know the file type); origin: ",
         resman[it].get().origin
       quit(1)
-    allowedToExpose(it)
+    allowedToExpose(it, skipTypes)
 
   let includesClientContents = entriesToExpose.
     countIt(not GlobalResTypeServerList.contains(it.resType)) > 0
